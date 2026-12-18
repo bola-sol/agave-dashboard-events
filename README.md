@@ -103,7 +103,7 @@ All of these are running totals, sent each second (gossip every two seconds).
 | Epoch | epoch, first slot, slots in epoch, ns per slot, cluster type, consensus (tower or alpenglow), lamports per signature, admission ticket minimum, rent-exempt minimum for a vote account | at start, each epoch, and at an interval | Static, state | `Bank::epoch_schedule`, `ns_per_slot_at_slot`, `cluster_type`, `migration_status`, the fee and ticket reads | 2 | those reads |
 | Slot clock | slot, block height, clock unix timestamp | each root | Static | `Bank::block_height`, `Bank::clock` | 2 | those reads |
 | Leader schedule | epoch, the leader of each four-slot turn | each epoch, for this epoch and the next | Large: about 108,000 turns in a 432,000-slot epoch | `LeaderScheduleCache` | 2 | `LeaderScheduleCache` |
-| Validator info | identity, name, icon URL, parsed in the validator | on change; all validators at an interval, which needs the config program's account index | Per validator, bounded: under 700 bytes, as validator info is at most 576 bytes | the config program's accounts | 2 | `get_filtered_indexed_accounts`, `get_program_accounts_modified_since_parent` |
+| Validator info | identity, name, icon URL, parsed in the validator | on change; all validators at an interval, from the config accounts the snapshot load listed while building the accounts index | Per validator, bounded: under 700 bytes, as validator info is at most 576 bytes | the config program's accounts | 2 | `get_filtered_indexed_accounts` (4.x) or `Bank::snapshot_config_pubkeys` (a runtime addition on the 5.0 and events branches), `get_program_accounts_modified_since_parent` |
 
 The leader schedule is too large for one event. Send it one turn at a time, or send the epoch's node stakes so that the dashboard calculates it.
 
@@ -167,7 +167,7 @@ Each of these is priority 3. The dashboard shows none of them today.
 - State streams need no resends, because the direct reads give the current state.
 - `/proc/self` is the validator, so it needs no process id.
 - Validator names, the leader schedule and the early start-up phases stay available.
-- Without the bank notification channel, it refreshes validator names with a periodic scan of the config program's account index.
+- Without the bank notification channel, it refreshes validator names with a periodic reload of the config accounts the snapshot load listed, so an account created after that snapshot waits for the next restart.
 - Upstream, it still needs the run command's flags and start-up code, and three public fields on `Validator`: `block_commitment_cache`, `leader_schedule_cache` and `highest_finalized`. The events remove the metrics observer, the bank notification relay and the gossip-ready channel.
 
 ## What each dashboard build reads today
